@@ -796,7 +796,11 @@ function LengthField({ label, presets, value, max, until, lengthMs, error, busy,
             readOnly={busy}
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy}
-            onChange={(event) => onChange({ ...value, amount: event.target.value.replace(/[^0-9]/g, "").slice(0, 6) })}
+            onChange={(event) => {
+              // Whole numbers only; anything else is ignored rather than rewritten into a different number.
+              const typed = event.target.value;
+              if (/^\d{0,6}$/.test(typed)) onChange({ ...value, amount: typed });
+            }}
             data-length-field="true"
           />
           <Select

@@ -140,6 +140,8 @@ export interface GuildModuleState {
   settings: Record<string, unknown>;
   /** Stored durations that read as their schema's minimum, because the saved value is below it. */
   raised?: { path: string; min: string }[];
+  /** Fingerprint of the saved settings, sent back with a save so a stale page is refused. Absent from an older bot. */
+  revision?: string;
   schema: Record<string, unknown>;
   /** Which list settings carry a status line or actions, keyed by schema path. */
   rows: Record<string, RowDescription>;

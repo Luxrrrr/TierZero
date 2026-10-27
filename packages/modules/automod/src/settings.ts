@@ -325,8 +325,9 @@ export const settings = s.object({
       ...ruleHead("bannedWords", "10m"),
       // Not checked on save: lists saved before wildcards existed may hold any number of *, and a check
       // that failed on read would switch automod off. A word with more than two is matched as written.
-      words: s.array(s.string(), {
+      words: s.array(s.string({ max: 200 }), {
         label: "Banned words or phrases",
+        max: 1000,
         help: "A * in a word stands for a few characters with no space, so free*nitro also catches freenitro and free-nitro. Up to two * in one word; a word with more is matched exactly as written.",
       }),
       patterns: s.array(checked(s.string({ max: PATTERN_MAX_LENGTH }), patternProblem), {

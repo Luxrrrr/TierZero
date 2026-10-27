@@ -268,9 +268,17 @@ export function startControlApi({ client, registry, state, commands }: Deps): vo
         return send(400, { error: "body must be a JSON object" });
       }
 
-      const { enabled, settings, actor } = body.value as { enabled?: unknown; settings?: unknown; actor?: unknown };
+      const { enabled, settings, actor, baseRevision } = body.value as {
+        enabled?: unknown;
+        settings?: unknown;
+        actor?: unknown;
+        baseRevision?: unknown;
+      };
       if (enabled !== undefined && typeof enabled !== "boolean") {
         return send(400, { error: "enabled must be a boolean" });
+      }
+      if (baseRevision !== undefined && typeof baseRevision !== "string") {
+        return send(400, { error: "baseRevision must be a string" });
       }
       if (settings !== undefined && !isPlainObject(settings)) {
         return send(400, { error: "settings must be an object" });
@@ -282,11 +290,14 @@ export function startControlApi({ client, registry, state, commands }: Deps): vo
       const result = await state.applyModuleUpdate(
         guild,
         moduleId,
-        { enabled, settings, actor: actorIdOf({ actor }) },
+        { enabled, settings, actor: actorIdOf({ actor }), baseRevision },
         commands,
       );
-      if (!result.ok) return send(422, { errors: result.errors });
-      return send(200, { ok: true });
+      if (!result.ok) {
+        if (result.stale) return send(409, { error: result.errors[0]?.message ?? "These settings changed." });
+        return send(422, { errors: result.errors });
+      }
+      return send(200, { ok: true, revision: result.revision });
     }
 
     const modulesListMatch = /^\/guilds\/(\d+)\/modules$/.exec(url.pathname);

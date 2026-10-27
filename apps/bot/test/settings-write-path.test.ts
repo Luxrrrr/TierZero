@@ -131,6 +131,66 @@ describe("applyModuleUpdate", () => {
     assert.equal((ctx?.settings as { greeting: string }).greeting, "third");
   });
 
+  test("refuses a channel of the wrong kind, but only when it is newly picked", async () => {
+    const VOICE = "200000000000000001";
+    const TEXT = "200000000000000002";
+    const withChannels = {
+      id: GUILD,
+      channels: {
+        cache: new Map([
+          [VOICE, { type: 2, name: "Lounge" }],
+          [TEXT, { type: 5, name: "news" }],
+        ]),
+      },
+    } as never;
+
+    const wrong = await state.applyModuleUpdate(withChannels, "sample", { settings: { greeting: "x", channel: VOICE } }, resync);
+    assert.equal(wrong.ok, false);
+    assert.equal(wrong.ok === false && wrong.errors[0]?.path, "channel");
+    assert.match(wrong.ok === false ? (wrong.errors[0]?.message ?? "") : "", /#Lounge is a voice channel\. Pick a text channel\./);
+
+    const fine = await state.applyModuleUpdate(withChannels, "sample", { settings: { greeting: "x", channel: TEXT } }, resync);
+    assert.equal(fine.ok, true, "an announcement channel counts as text");
+
+    // The voice channel was already stored, as it would be from before this check, so saving something else keeps it.
+    await (
+      prisma as never as { guildModule: { update(a: unknown): Promise<unknown> } }
+    ).guildModule.update({
+      where: { guildId_moduleId: { guildId: GUILD, moduleId: "sample" } },
+      data: { settings: JSON.stringify({ greeting: "x", channel: VOICE }) },
+    });
+    const kept = await state.applyModuleUpdate(withChannels, "sample", { settings: { greeting: "y", channel: VOICE } }, resync);
+    assert.equal(kept.ok, true);
+  });
+
+  test("refuses a save made from an older copy of the settings", async () => {
+    const first = await state.applyModuleUpdate(guild, "sample", { settings: { greeting: "one" } }, resync);
+    assert.equal(first.ok, true);
+    const loaded = first.ok ? first.revision : "";
+
+    const second = await state.applyModuleUpdate(
+      guild,
+      "sample",
+      { settings: { greeting: "two" }, baseRevision: loaded },
+      resync,
+    );
+    assert.equal(second.ok, true, "the revision it loaded is still current");
+
+    const stale = await state.applyModuleUpdate(
+      guild,
+      "sample",
+      { settings: { greeting: "three" }, baseRevision: loaded },
+      resync,
+    );
+    assert.equal(stale.ok, false);
+    assert.equal(stale.ok === false && stale.stale, true);
+    const ctx = await state.context(guild, "sample");
+    assert.equal((ctx?.settings as { greeting: string }).greeting, "two");
+
+    const toggled = await state.applyModuleUpdate(guild, "sample", { enabled: true, baseRevision: loaded }, resync);
+    assert.equal(toggled.ok, true, "the revision only guards settings");
+  });
+
   test("can disable a module whose stored settings no longer validate", async () => {
     // Write past the schema the way a module version change would.
     await (

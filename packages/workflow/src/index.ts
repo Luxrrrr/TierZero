@@ -2,6 +2,7 @@ export * from "./layout.js";
 export * from "./logic.js";
 export * from "./messages.js";
 export * from "./options.js";
+export * from "./problems.js";
 export * from "./run.js";
 export * from "./schedule.js";
 export * from "./steps.js";

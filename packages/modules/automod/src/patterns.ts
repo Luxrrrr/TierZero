@@ -136,11 +136,14 @@ export function checkPattern(pattern: string): PatternCheck {
     closed = null;
   }
 
+  let compiled: RegExp;
   try {
-    new RegExp(out, "iu");
+    compiled = new RegExp(out, "iu");
   } catch {
     return { ok: false, problem: "is not a valid regular expression" };
   }
+  // A pattern that matches nothing at all would match every message.
+  if (compiled.test("")) return { ok: false, problem: "matches an empty message, so it would catch everything. Make it require some text" };
   return { ok: true, source: out };
 }
 

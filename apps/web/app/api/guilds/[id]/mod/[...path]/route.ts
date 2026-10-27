@@ -40,7 +40,9 @@ async function handle(method: string, request: Request, { params }: Params) {
   const permission = modProxyPermission(method, path);
   if (!permission) return failure(404, "There is nothing at this address.");
 
-  const access = await requireStaff(id, permission);
+  // The owner's check asks the bot which servers it is in, so an offline bot throws here.
+  const access = await requireStaff(id, permission).catch((error: unknown) => botErrorResponse(error));
+  if (access instanceof Response) return access;
   if (!access.ok) return failure(access.status, access.message);
 
   const url = new URL(request.url);

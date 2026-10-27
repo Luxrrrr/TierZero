@@ -4,7 +4,7 @@ import { prisma, type Ticket } from "@tier0/db";
 import { rememberOpenTicket } from "./cache.js";
 import { addMember, applyClaimLock, categoryFor, refreshTopic, releaseClaimLock, removeMember, swapRoles, swapThreadHandlers } from "./channels.js";
 import { channelOf, isThread, type TicketCtx } from "./context.js";
-import { closeRequestRows, recordEvent } from "./controls.js";
+import { addedMemberIds, closeRequestRows, recordEvent } from "./controls.js";
 import { priorityLabel } from "./labels.js";
 import {
   ADDED_MESSAGE,
@@ -126,6 +126,9 @@ export async function changeMember(
   const channel = await channelOf(ctx, ticket.channelId);
   if (!channel) return refused("channelMissing");
   const adding = change.action === "add";
+  // Already in, or never added, is a no-op: recording it would put a false entry in the history and announce it twice.
+  const isMember = change.userId === ticket.openerId || (await addedMemberIds(ticket.id)).includes(change.userId);
+  if (adding && isMember) return done(ticket);
   const member = await memberOf(ctx, change.userId);
   if (adding && !member) return refused("memberMissing");
   const name = member?.displayName ?? change.userId;
@@ -133,6 +136,7 @@ export async function changeMember(
     if (!(await addMember(channel, change.userId))) return refused("channelMissing");
   } else {
     await removeMember(channel, change.userId);
+    if (!isMember) return done(ticket);
   }
   await recordEvent(ticket.id, adding ? "member_added" : "member_removed", refOf(actor), { userId: change.userId, name });
   await announceOf(ctx, ticket, announce)(

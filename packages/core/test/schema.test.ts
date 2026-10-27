@@ -34,6 +34,15 @@ describe("string", () => {
   test("rejects a non-string", () => {
     assert.equal(s.string().parse(42).ok, false);
   });
+
+  test("treats text of only spaces or invisible characters as empty", () => {
+    for (const blank of ["   ", "\n\t", "\u200B", "\u200B \uFEFF"]) {
+      assert.equal(s.string().parse(blank).ok, false, JSON.stringify(blank));
+      assert.equal(s.template().parse(blank).ok, false, JSON.stringify(blank));
+      assert.equal(s.string({ optional: true }).parse(blank).ok, true);
+    }
+    assert.equal(value(s.string({ default: "hi" }).parse("  ")), "hi");
+  });
 });
 
 describe("integer", () => {
@@ -180,6 +189,14 @@ describe("choice", () => {
 });
 
 describe("array", () => {
+  test("uniqueBy refuses two rows with the same key, ignoring case", () => {
+    const field = s.array(s.object({ name: s.string({ optional: true }) }), {
+      uniqueBy: { key: (row) => row.name, message: "is used twice" },
+    });
+    assert.equal(field.parse([{ name: "Ping" }, { name: "ping" }]).ok, false);
+    assert.equal(field.parse([{ name: "a" }, { name: "b" }, {}, {}]).ok, true);
+  });
+
   test("defaults to empty when absent", () => {
     assert.deepEqual(value(s.array(s.channel()).parse(undefined)), []);
   });

@@ -127,6 +127,10 @@ export function ModulePage({
   // found the same way as everything else, rather than under every part.
   const split = settingsSections(module.schema as unknown as FieldDescriptor) !== null;
 
+  // What the bot's saved settings looked like when this page last heard from
+  // it. A save carries it so one made from an older tab is refused.
+  const baseRevision = useRef(module.revision);
+
   const save = useCallback(async (): Promise<boolean> => {
     setState("saving");
     setErrors({});
@@ -137,7 +141,7 @@ export function ModulePage({
       const res = await fetch(`/api/guilds/${guildId}/modules/${module.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ settings: sent }),
+        body: JSON.stringify({ settings: sent, baseRevision: baseRevision.current }),
       });
 
       if (!res.ok) {
@@ -154,6 +158,8 @@ export function ModulePage({
         return false;
       }
 
+      const answer = (await res.json().catch(() => null)) as { revision?: unknown } | null;
+      if (typeof answer?.revision === "string") baseRevision.current = answer.revision;
       setSaved(sent);
       setRevision((count) => count + 1);
       setState("idle");

@@ -1,7 +1,7 @@
-import { defineModule, type TaskHandler } from "@tier0/core";
-import { runSteps, thaw, warn } from "@tier0/workflow";
+import { defineModule, type RowHooks, type TaskHandler } from "@tier0/core";
+import { runSteps, stepProblems, thaw, warn, type Step } from "@tier0/workflow";
 import { commandsOf, isCommand, runnableOf } from "./commands.js";
-import { settingsSchema, type CustomCommandSettings } from "./settings.js";
+import { settingsSchema, type CustomCommand, type CustomCommandSettings } from "./settings.js";
 
 /**
  * Slash commands an owner makes up: a name, what the member fills in, a reply
@@ -20,6 +20,25 @@ const tasks: Record<string, TaskHandler<CustomCommandSettings>> = {
   },
 };
 
+const rows: Record<string, RowHooks<CustomCommandSettings>> = {
+  commands: {
+    async status({ rows }) {
+      const all = rows.map((entry) => entry.row as unknown as CustomCommand);
+      const taken = new Set<string>();
+      return all.map((command) => {
+        if (!isCommand(command)) return null;
+        const problems: string[] = [];
+        if (taken.has(command.command)) problems.push("Another command above already uses this name, so this one is left out.");
+        taken.add(command.command);
+        problems.push(...stepProblems(command.steps as unknown as Step[], "command"));
+        const [first, ...rest] = problems;
+        if (!first) return null;
+        return { tone: "problem" as const, text: rest.length > 0 ? `${first} (and ${rest.length} more)` : first };
+      });
+    },
+  },
+};
+
 export default defineModule({
   id: "customcommands",
   name: "Custom commands",
@@ -30,4 +49,5 @@ export default defineModule({
   settings: settingsSchema,
   guildCommands: (settings) => commandsOf(settings),
   tasks,
+  rows,
 });

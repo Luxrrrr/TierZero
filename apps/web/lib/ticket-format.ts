@@ -172,7 +172,7 @@ export function eventLine(event: Pick<TicketEventDto, "kind" | "actor" | "detail
   switch (event.kind) {
     case "opened": {
       const type = text(d.typeName);
-      return { text: type ? `${who} opened a ${type} ticket` : `${who} opened the ticket`, detail: null };
+      return { text: type ? `${who} opened a ticket for ${type}` : `${who} opened the ticket`, detail: null };
     }
     case "claimed":
       return { text: `${who} claimed the ticket`, detail: null };

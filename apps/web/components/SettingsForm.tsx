@@ -20,6 +20,7 @@ import {
 import { humanize, stripIndices, summarizeGroup } from "../lib/row-summary";
 import { getAt, groupByTopic, isChanged, listedFields, setAt, type ListedMessage } from "../lib/bot-messages";
 import { defaultsFor, isGenerated, makeRowId, withFreshIds } from "../lib/row-defaults";
+import { withRowVariables, type RowVariableSource } from "../lib/row-variables";
 import { arrayItemPath, objectChildPath } from "../lib/schema-paths";
 import { settingsSections } from "../lib/settings-sections";
 // Imported one file at a time rather than through the barrel, which re-exports
@@ -991,7 +992,7 @@ function control(chrome: FieldChrome, props: ControlProps): ReactNode {
           guildId={ctx.guildId}
           label={field.label ?? humanize(props.name)}
           starting={field.starting as MessageBody}
-          variables={(field.variables as EditorVariable[] | undefined) ?? []}
+          variables={withRowVariables((field.variables as EditorVariable[] | undefined) ?? [], field.variablesFrom as RowVariableSource[] | undefined, ctx.root, props.path)}
           delivery={field.delivery === "dm" ? "dm" : "channel"}
           audience={field.audience as "public" | "private" | "dm" | undefined}
           components={field.components !== false}

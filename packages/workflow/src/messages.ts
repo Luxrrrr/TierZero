@@ -30,5 +30,13 @@ export const EVENT_VARIABLES: MessageVariable[] = [
 
 export const WORKFLOW_VARIABLES: MessageVariable[] = [...PERSON_VARIABLES, ...EVENT_VARIABLES];
 
+/** Where the dashboard finds the names an owner made up in a row: what a command's member fills in, and the counters its steps keep. */
+export const OPTION_VARIABLES = [{ path: "options.name", description: "What the member filled in", sample: "something" }];
+export const ROW_VARIABLES = [
+  ...OPTION_VARIABLES,
+  { path: "steps.setName", description: "A counter you change in a step", sample: "3" },
+  { path: "steps.testName", description: "A counter you check in a step", sample: "3" },
+];
+
 /** What the first message of a new step says, so a step is never blank. */
 export const STEP_MESSAGE: MessageBody = plainReply("Hello {user}!");

@@ -20,7 +20,7 @@ const ROWS: Row[] = [
   {
     id: "mod-logs",
     title: "Member actions",
-    detail: "Every warn, timeout, kick and ban on every member's record, with the messages attached to them. Members' totals go back to zero. Staff activity about those cases stays, but no longer opens them.",
+    detail: "Every warn, timeout, kick and ban on every member's record, with the messages attached to them and any ban appeals filed against them. Members' totals go back to zero. Staff activity about those cases stays, but no longer opens them.",
     one: "case",
     many: "cases",
   },

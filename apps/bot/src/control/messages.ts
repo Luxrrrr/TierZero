@@ -46,9 +46,12 @@ const MAX_TEMPLATES = 500;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** Row ids are 32-bit in the database; anything larger cannot exist and would make the query throw. */
+const MAX_ROW_ID = 2_147_483_647;
+
 const idOf = (value: string | undefined): number | null => {
   const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  return Number.isSafeInteger(id) && id > 0 && id <= MAX_ROW_ID ? id : null;
 };
 
 interface TemplateRow {
@@ -223,7 +226,7 @@ async function templateNameTaken(
 async function resolveFolder(guildId: string, value: unknown): Promise<{ ok: true; id: number | null } | Reply> {
   if (value === undefined || value === null) return { ok: true, id: null };
   const id = typeof value === "number" ? value : Number.NaN;
-  if (!Number.isInteger(id)) return refuse(400, "That folder is not valid.");
+  if (!Number.isInteger(id) || id < 1 || id > MAX_ROW_ID) return refuse(400, "That folder is not valid.");
   const folder = await prisma.messageFolder.findFirst({ where: { id, guildId } });
   return folder ? { ok: true, id } : refuse(404, "That folder was not found.");
 }

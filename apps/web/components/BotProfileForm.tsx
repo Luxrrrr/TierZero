@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BotProfile, BotProfileResult } from "../lib/control-api";
 import { Field } from "./form/Field";
 import { Select } from "./form/Select";
 import { useToast } from "./Toaster";
+import { useUnsavedGuard } from "../lib/unsaved-guard";
 
 const STATUS_OPTIONS = [
   { value: "online", label: "Online" },
@@ -32,6 +33,7 @@ const ACTIVITY_PREFIX: Record<string, string> = {
 };
 
 const AVATAR_MAX_BYTES = 8 * 1024 * 1024;
+const NAME_MIN = 2;
 const NAME_MAX = 32;
 const ACTIVITY_MAX = 128;
 
@@ -80,6 +82,10 @@ export function BotProfileForm({ profile, owner }: { profile: BotProfile; owner:
       toast.push({ kind: "error", title: "That is not a picture the bot can use", detail: "Choose a PNG, JPEG, GIF or WebP image." });
       return;
     }
+    if (file.size === 0) {
+      toast.push({ kind: "error", title: "That picture is empty", detail: "Choose a different file." });
+      return;
+    }
     if (file.size > AVATAR_MAX_BYTES) {
       toast.push({ kind: "error", title: "That picture is too large", detail: "Choose one under 8 MB." });
       return;
@@ -87,7 +93,27 @@ export function BotProfileForm({ profile, owner }: { profile: BotProfile; owner:
     setAvatar(await readAsDataUri(file));
   }
 
-  async function save() {
+  // The server counts characters, not UTF-16 units, so an emoji is one.
+  const nameLength = [...name.trim()].length;
+  const nameChanged = name.trim() !== (profile.name ?? "");
+  const problem =
+    nameChanged && (nameLength < NAME_MIN || nameLength > NAME_MAX)
+      ? `A name has to be between ${NAME_MIN} and ${NAME_MAX} characters.`
+      : kind !== "none" && text.trim() === ""
+        ? "Say what the activity shows, or choose Nothing."
+        : [...text.trim()].length > ACTIVITY_MAX
+          ? `The activity can be at most ${ACTIVITY_MAX} characters.`
+          : null;
+
+  const discard = useCallback(() => {
+    setName(profile.name ?? "");
+    setStatus(profile.presence.status);
+    setKind(profile.presence.activityType);
+    setText(profile.presence.activityText);
+    setAvatar(undefined);
+  }, [profile]);
+
+  async function save(): Promise<boolean> {
     setBusy(true);
     try {
       const res = await fetch("/api/bot-profile", {
@@ -103,7 +129,7 @@ export function BotProfileForm({ profile, owner }: { profile: BotProfile; owner:
       if (!res.ok) {
         const detail = data && typeof data === "object" && "error" in data ? (data as { error: unknown }).error : null;
         toast.push({ kind: "error", title: "That did not save", detail: typeof detail === "string" ? detail : "Try again in a moment." });
-        return;
+        return false;
       }
       const result = (data as { result: BotProfileResult }).result;
       const failures: string[] = [];
@@ -113,10 +139,17 @@ export function BotProfileForm({ profile, owner }: { profile: BotProfile; owner:
       else toast.push({ kind: "success", title: "Saved" });
       setAvatar(undefined);
       router.refresh();
+      return failures.length === 0;
     } finally {
       setBusy(false);
     }
   }
+
+  const guard = useUnsavedGuard({
+    dirty: owner && changed,
+    onSave: async () => (problem === null ? save() : false),
+    onDiscard: discard,
+  });
 
   const line = kind === "none" ? "" : `${ACTIVITY_PREFIX[kind] ?? ""}${text.trim()}`;
 
@@ -163,7 +196,7 @@ export function BotProfileForm({ profile, owner }: { profile: BotProfile; owner:
           disabled={!owner}
         >
           {(chrome) => (
-            <input id={chrome.id} className="input" value={name} maxLength={NAME_MAX} disabled={chrome.disabled} aria-describedby={chrome.describedBy} onChange={(event) => setName(event.target.value)} />
+            <input id={chrome.id} className="input" value={name} disabled={chrome.disabled} aria-describedby={chrome.describedBy} onChange={(event) => setName(event.target.value)} />
           )}
         </Field>
 
@@ -178,7 +211,7 @@ export function BotProfileForm({ profile, owner }: { profile: BotProfile; owner:
         {kind !== "none" ? (
           <Field id={textId} label="What it says" hint={`${[...text].length}/${ACTIVITY_MAX}`} disabled={!owner}>
             {(chrome) => (
-              <input id={chrome.id} className="input" value={text} maxLength={ACTIVITY_MAX} disabled={chrome.disabled} aria-describedby={chrome.describedBy} onChange={(event) => setText(event.target.value)} />
+              <input id={chrome.id} className="input" value={text} disabled={chrome.disabled} aria-describedby={chrome.describedBy} onChange={(event) => setText(event.target.value)} />
             )}
           </Field>
         ) : null}
@@ -186,9 +219,11 @@ export function BotProfileForm({ profile, owner }: { profile: BotProfile; owner:
 
       {owner ? (
         <div className="bot-profile-foot">
-          <button type="button" className="btn btn-primary" disabled={busy || !changed} onClick={() => void save()}>
+          <button type="button" className="btn btn-primary" disabled={busy || !changed || problem !== null} onClick={() => void save()}>
             {busy ? "Saving..." : "Save"}
           </button>
+          {problem && changed ? <p className="field-help">{problem}</p> : null}
+          {guard.host}
         </div>
       ) : (
         <p className="field-help">Only the owner of this install can change how the bot shows.</p>

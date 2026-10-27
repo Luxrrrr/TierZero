@@ -48,6 +48,19 @@ export function InboxList({ guildId, page, filters, selectedId, types, myQueue =
           >
             Tickets you claim or answer first show here while they are open.
           </EmptyState>
+        ) : page.total > 0 ? (
+          <EmptyState
+            icon={<InboxIcon />}
+            title="That page is past the end"
+            compact
+            action={
+              <Link className="btn btn-secondary btn-sm" href={href({ ...filters, page: 1 })}>
+                Back to the first page
+              </Link>
+            }
+          >
+            There are fewer tickets than that.
+          </EmptyState>
         ) : filtered ? (
           <EmptyState
             icon={<SearchIcon />}

@@ -114,6 +114,14 @@ describe("timestamps on an embed", () => {
     assert.ok(parseMessage({ embeds: [embed({ timestamp: "2026-12-25T09:00:00.000Z" })] }).ok);
     assert.ok(!parseMessage({ embeds: [embed({ timestamp: "next tuesday" })] }).ok);
   });
+
+  test("refuses strings Date.parse is lenient about", () => {
+    for (const timestamp of ["5", "foo 1", "12/25/2026", "2026-13-45"]) {
+      assert.ok(!parseMessage({ embeds: [embed({ timestamp })] }).ok, timestamp);
+    }
+    assert.ok(parseMessage({ embeds: [embed({ timestamp: "2026-12-25T09:00" })] }).ok);
+    assert.ok(parseMessage({ embeds: [embed({ timestamp: "2026-12-25" })] }).ok);
+  });
 });
 
 describe("buttons and reactions", () => {

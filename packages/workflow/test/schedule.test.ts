@@ -41,6 +41,19 @@ describe("the next time a schedule runs", () => {
     assert.equal(nextRun(at("2026-11-01T17:00:00Z"), rule, "America/New_York"), at("2026-11-02T17:00:00Z"));
   });
 
+  test("every hour runs in both passes of the hour the clocks go back", () => {
+    const rule = { every: "hour" as const, time: "00:30", weekday: 0 };
+    // 1:30 happens twice in New York on 1 November 2026, at 05:30 and 06:30 UTC.
+    assert.equal(nextRun(at("2026-11-01T05:30:00Z"), rule, "America/New_York"), at("2026-11-01T06:30:00Z"));
+    assert.equal(nextRun(at("2026-11-01T06:30:00Z"), rule, "America/New_York"), at("2026-11-01T07:30:00Z"));
+  });
+
+  test("every hour keeps the minute in a zone that is not on the hour", () => {
+    const rule = { every: "hour" as const, time: "00:15", weekday: 0 };
+    // India is five and a half hours ahead, so :15 there is :45 in UTC.
+    assert.equal(nextRun(at("2026-10-20T10:00:00Z"), rule, "Asia/Kolkata"), at("2026-10-20T10:45:00Z"));
+  });
+
   test("an unknown zone is read as UTC, and a bad time gives nothing", () => {
     const rule = { every: "day" as const, time: "20:00", weekday: 0 };
     assert.equal(nextRun(at("2026-10-20T10:00:00Z"), rule, "Not/AZone"), at("2026-10-20T20:00:00Z"));

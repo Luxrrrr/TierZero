@@ -26,6 +26,13 @@ function verdictFor(content, patch) {
 }
 
 describe("checkPattern", () => {
+  test("refuses a pattern that matches an empty message", () => {
+    for (const pattern of [".*", "a*", "a|", "(?:)"]) {
+      assert.equal(checkPattern(pattern).ok, false, pattern);
+    }
+    assert.equal(checkPattern("a+").ok, true);
+  });
+
   test("accepts ordinary patterns", () => {
     for (const pattern of ["free\\s*nitro", "disc[o0]rd\\.gg/\\w+", "(?:buy|sell)\\s+gold", "a{2,5}b", "colou?r"]) {
       assert.equal(checkPattern(pattern).ok, true, pattern);

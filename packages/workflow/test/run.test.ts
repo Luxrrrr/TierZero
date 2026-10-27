@@ -186,6 +186,13 @@ describe("if and else", () => {
     assert.deepEqual(said(), ["yes", "no"]);
   });
 
+  test("words past the cut sent to messages, and a mention, are still seen", async () => {
+    const long = `${"a".repeat(1500)} jackpot @everyone`;
+    await run([step("ifWords", { ifWords: ["jackpot"], ifWordMode: "word" }), yes, step("else"), no, step("endif")], {}, { text: long, vars: { message: long.slice(0, 1000) } });
+    await run([step("ifWords", { ifWords: ["@everyone"], ifWordMode: "contains" }), yes, step("else"), no, step("endif")], {}, { text: "hi @everyone", vars: { message: "hi @​everyone" } });
+    assert.deepEqual(said(), ["yes", "yes"]);
+  });
+
   test("an if with nothing to check is false", async () => {
     await run([step("ifRole", {}), yes, step("else"), no, step("endif")]);
     assert.deepEqual(said(), ["no"]);

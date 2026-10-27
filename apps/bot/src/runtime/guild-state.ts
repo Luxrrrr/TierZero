@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Client, Guild } from "discord.js";
 import type {
   CommandDefinition,
@@ -20,6 +21,7 @@ import { matchesPayload, namespaceKind } from "./task-payload.js";
 import { parseChannelRules, parseIdList, type CommandSettings } from "./command-policy.js";
 import { storedReply } from "./command-reply.js";
 import { resolveDashboardUrl } from "./dashboard-url.js";
+import { channelKindProblems } from "./channel-kinds.js";
 import { roleGrantProblems } from "./role-grants.js";
 import { editMessage, replyMessage, sendMessage } from "./send-message.js";
 
@@ -60,10 +62,23 @@ export interface GuildModuleState extends Omit<ModuleSummary, "commands"> {
   settings: unknown;
   /** Stored durations below their schema minimum, which every read raises to it. */
   raised: RaisedDuration[];
+  /** Fingerprint of the stored settings, sent back with a save to detect a stale page. */
+  revision: string;
   commands: CommandState[];
 }
 
-export type ApplyModuleUpdateResult = { ok: true } | { ok: false; errors: FieldError[] };
+export type ApplyModuleUpdateResult =
+  | { ok: true; revision: string }
+  | { ok: false; errors: FieldError[]; stale?: true };
+
+/**
+ * A short fingerprint of a module's stored settings. A page sends the one it
+ * loaded with a save, so a save made from an older copy can be refused
+ * instead of silently undoing whatever was saved from somewhere else since.
+ */
+export function revisionOf(stored: string | undefined): string {
+  return createHash("sha1").update(stored ?? "{}").digest("hex").slice(0, 12);
+}
 
 /**
  * Resolves and caches per-guild module state.
@@ -296,7 +311,14 @@ export class GuildState {
           };
         });
         const raised = row ? raisedDurations(summary.schema, safeParse(row.settings)) : [];
-        return { ...summary, enabled: summary.alwaysOn || (row?.enabled ?? false), settings, raised, commands };
+        return {
+          ...summary,
+          enabled: summary.alwaysOn || (row?.enabled ?? false),
+          settings,
+          raised,
+          revision: revisionOf(row?.settings),
+          commands,
+        };
       }),
     );
   }
@@ -311,7 +333,7 @@ export class GuildState {
   async applyModuleUpdate(
     guild: Guild,
     moduleId: string,
-    patch: { enabled?: boolean; settings?: unknown; actor?: string },
+    patch: { enabled?: boolean; settings?: unknown; actor?: string; baseRevision?: string },
     resync: Resync,
   ): Promise<ApplyModuleUpdateResult> {
     const module = this.registry.get(moduleId);
@@ -333,6 +355,19 @@ export class GuildState {
     // impossible to disable, which is exactly when an operator needs to.
     let nextSettings: Settings | undefined;
     if (patch.settings !== undefined) {
+      if (patch.baseRevision !== undefined && patch.baseRevision !== revisionOf(existing?.settings)) {
+        return {
+          ok: false,
+          stale: true,
+          errors: [
+            {
+              path: "",
+              message:
+                "These settings were saved from somewhere else after you opened this page. Reload the page to see them, then make your changes again.",
+            },
+          ],
+        };
+      }
       const resolved = this.registry.resolveSettings(moduleId, patch.settings);
       if (!resolved.ok) {
         return { ok: false, errors: resolved.errors };
@@ -345,6 +380,8 @@ export class GuildState {
       const added = new Map([...nowGiven].filter(([roleId]) => !wasGiven.has(roleId)));
       const problems = await roleGrantProblems(guild, patch.actor, added);
       if (problems.length > 0) return { ok: false, errors: problems };
+      const wrongKind = channelKindProblems(guild, descriptor, nextSettings, storedBefore);
+      if (wrongKind.length > 0) return { ok: false, errors: wrongKind };
     }
 
     const isEnabled = module.alwaysOn === true || (patch.enabled ?? wasEnabled);
@@ -367,8 +404,9 @@ export class GuildState {
     this.invalidate(guild.id);
     resync.schedule(guild.id);
 
+    const revision = revisionOf(settingsJson ?? existing?.settings);
     const ctx = await this.context(guild, moduleId);
-    if (!ctx) return { ok: true };
+    if (!ctx) return { ok: true, revision };
 
     if (!wasEnabled && isEnabled && module.onEnable) {
       await this.runHook(moduleId, "onEnable", () => module.onEnable!(ctx));
@@ -389,7 +427,7 @@ export class GuildState {
       }
     }
 
-    return { ok: true };
+    return { ok: true, revision };
   }
 
   private async runHook(moduleId: string, hook: string, fn: () => Promise<void>): Promise<void> {

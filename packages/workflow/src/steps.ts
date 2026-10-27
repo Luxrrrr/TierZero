@@ -1,7 +1,7 @@
 import { s, type MessageBody, type ObjectField, type Shape } from "@tier0/core";
 import { IF_STEPS } from "./layout.js";
 import { VARIABLE_NAME, type Compare, type MatchMode } from "./logic.js";
-import { STEP_MESSAGE, WORKFLOW_VARIABLES } from "./messages.js";
+import { ROW_VARIABLES, STEP_MESSAGE, WORKFLOW_VARIABLES } from "./messages.js";
 import type { Change, Scope } from "./values.js";
 
 /**
@@ -143,6 +143,7 @@ const FIELDS: Record<StepType, Shape> = {
       help: "Everything the workflow knows is on offer as a {variable}, and so is each counter by its name.",
       starting: STEP_MESSAGE,
       variables: WORKFLOW_VARIABLES,
+      variablesFrom: ROW_VARIABLES,
       components: false,
       when: only("message"),
     }),

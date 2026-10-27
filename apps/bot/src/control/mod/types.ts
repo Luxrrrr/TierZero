@@ -31,7 +31,8 @@ export const PAGE_SIZE_MAX = 100;
 
 /** Reads `page` and `pageSize` from a query string, keeping both inside sane bounds. */
 export function pageOf(query: URLSearchParams): { page: number; pageSize: number } {
-  const page = Math.max(1, Math.trunc(Number(query.get("page"))) || 1);
+  // Capped so an absurd page reaches the database as an offset it can take, and comes back empty.
+  const page = Math.min(1_000_000, Math.max(1, Math.trunc(Number(query.get("page"))) || 1));
   const asked = Math.trunc(Number(query.get("pageSize"))) || PAGE_SIZE_DEFAULT;
   return { page, pageSize: Math.min(PAGE_SIZE_MAX, Math.max(1, asked)) };
 }

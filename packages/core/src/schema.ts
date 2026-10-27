@@ -265,6 +265,9 @@ export function generatedId(): string {
   return globalThis.crypto.randomUUID().slice(0, 8);
 }
 
+/** Nothing but spaces and invisible characters, which shows as an empty box but would save as text. */
+const isBlank = (text: string): boolean => /^[\s\u200B-\u200D\u2060\uFEFF]*$/.test(text);
+
 function string(options: StringOptions = {}): Field<string> {
   const { min, max, multiline, origin, url, generated, pattern, default: def, ...rest } = options;
   const meta: FieldMeta = generated ? { ...rest, optional: true } : rest;
@@ -273,7 +276,7 @@ function string(options: StringOptions = {}): Field<string> {
     meta,
     defaultValue: def,
     parse(input, path = "") {
-      if (input === undefined || input === null || input === "") {
+      if (input === undefined || input === null || (typeof input === "string" && isBlank(input))) {
         return missing(this, path);
       }
       if (typeof input !== "string") return fail(path, "must be text");
@@ -576,7 +579,7 @@ function template(options: TemplateOptions = {}): Field<string> {
     meta,
     defaultValue: def,
     parse(input, path = "") {
-      if (input === undefined || input === null || input === "") {
+      if (input === undefined || input === null || (typeof input === "string" && isBlank(input))) {
         return missing(this, path);
       }
       if (typeof input !== "string") return fail(path, "must be text");
@@ -668,6 +671,13 @@ export interface MessageFieldOptions extends FieldMeta {
   /** What is particular to this message. The variables every message has are always on offer too. */
   variables?: MessageVariable[];
   /**
+   * Dashboard-only. Names the owner makes up elsewhere in the same list row, such as the
+   * options of a command or the counters of a workflow, which this message may use as
+   * {name} as well. Each path is read from the first list row the setting sits in, through
+   * any lists on the way, and every text it finds becomes a variable.
+   */
+  variablesFrom?: { path: string; description: string; sample: string }[];
+  /**
    * What the feature sends today. It is the default value, so the dashboard
    * shows the real wording and "go back to the default" has something to go
    * back to.
@@ -710,7 +720,7 @@ export interface MessageFieldOptions extends FieldMeta {
  * changing a setting's kind does not lose what owners already wrote.
  */
 function message(options: MessageFieldOptions): Field<MessageBody> {
-  const { variables = [], starting, replaces = [], delivery = "channel", components = true, note, attach, audience, ...meta } = options;
+  const { variables = [], variablesFrom, starting, replaces = [], delivery = "channel", components = true, note, attach, audience, ...meta } = options;
   const fit = (body: MessageBody) => restrictMessage(body, delivery, components);
   const defaultValue = fit(starting);
   const oldDefaults = new Set(
@@ -750,6 +760,7 @@ function message(options: MessageFieldOptions): Field<MessageBody> {
       note,
       ...(attach ? { attach } : {}),
       ...(audience ? { audience } : {}),
+      ...(variablesFrom ? { variablesFrom } : {}),
     }),
   };
 }
@@ -761,6 +772,11 @@ interface ArrayOptions<T> extends FieldMeta {
   max?: number;
   /** Refuse a list that holds the same value twice. Together with a choice this is a multi-select. */
   unique?: boolean;
+  /**
+   * Refuse a list of rows where two share the same key, such as a name Discord needs to be one of a kind.
+   * The key is compared without regard to case. A row it gives nothing for is left out of the check.
+   */
+  uniqueBy?: { key: (item: T) => string | undefined; message: string };
   /** What an absent list becomes. Without one it is empty. */
   default?: T[];
   /**
@@ -786,7 +802,7 @@ function entries(count: number): string {
 }
 
 function array<T>(inner: Field<T>, options: ArrayOptions<T> = {}): Field<T[]> {
-  const { min, max, unique = false, default: def, ...meta } = options;
+  const { min, max, unique = false, uniqueBy, default: def, ...meta } = options;
   return {
     kind: "array",
     meta,
@@ -812,6 +828,15 @@ function array<T>(inner: Field<T>, options: ArrayOptions<T> = {}): Field<T[]> {
         value.forEach((item, index) => {
           const key = JSON.stringify(item);
           if (seen.has(key)) errors.push({ path: `${path}[${index}]`, message: "is listed more than once" });
+          seen.add(key);
+        });
+      }
+      if (uniqueBy && errors.length === 0) {
+        const seen = new Set<string>();
+        value.forEach((item, index) => {
+          const key = uniqueBy.key(item)?.toLowerCase();
+          if (key === undefined || key === "") return;
+          if (seen.has(key)) errors.push({ path: `${path}[${index}]`, message: uniqueBy.message });
           seen.add(key);
         });
       }

@@ -11,6 +11,8 @@ const nextConfig = {
   // pages use to return an actual 403/401 instead of faking it with notFound().
   experimental: {
     authInterrupts: true,
+    // Next stops reading a request body at 10 MB. A reply with 8 MB of files is about 10.7 MB once encoded.
+    proxyClientMaxBodySize: "12mb",
   },
   env: {
     NEXT_PUBLIC_APP_VERSION: root.version ?? "0.0.0",

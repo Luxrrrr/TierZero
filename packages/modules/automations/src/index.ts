@@ -1,5 +1,5 @@
-import { defineModule, type EventHandlers, type TaskHandler } from "@tier0/core";
-import { fire, matchesMessage, nextRun, runSteps, sameEmoji, scopeForNobody, thaw, warn, type Cause, type Ctx, type Env, type Gated, type MatchMode, type Runnable } from "@tier0/workflow";
+import { defineModule, type EventHandlers, type RowHooks, type TaskHandler } from "@tier0/core";
+import { fire, matchesMessage, nextRun, runSteps, sameEmoji, scopeForNobody, stepProblems, thaw, warn, type Cause, type Ctx, type Env, type Gated, type MatchMode, type Runnable, type Step } from "@tier0/workflow";
 import { settingsSchema, type AutomationSettings, type Workflow } from "./settings.js";
 
 /**
@@ -140,6 +140,30 @@ const tasks: Record<string, TaskHandler<AutomationSettings>> = {
   },
 };
 
+/** What stops a workflow from doing anything useful, most important first. */
+export function workflowProblems(workflow: Workflow, names: readonly string[]): string[] {
+  const own: string[] = [];
+  if (workflow.trigger === "message" && !workflow.phrases.some((phrase) => phrase.trim() !== "")) own.push("Nothing will set it off: add the words to listen for.");
+  if (workflow.trigger === "role" && !workflow.watchedRole) own.push("Nothing will set it off: pick the role to watch.");
+  return [...own, ...stepProblems(workflow.steps as unknown as Step[], workflow.trigger, names)];
+}
+
+const rows: Record<string, RowHooks<AutomationSettings>> = {
+  workflows: {
+    async status({ rows }) {
+      const all = rows.map((entry) => entry.row as unknown as Workflow);
+      const names = all.filter((workflow) => workflow.enabled).map((workflow) => workflow.name);
+      return all.map((workflow) => {
+        if (!workflow.enabled) return null;
+        const problems = workflowProblems(workflow, names);
+        const [first, ...rest] = problems;
+        if (!first) return null;
+        return { tone: "problem" as const, text: rest.length > 0 ? `${first} (and ${rest.length} more)` : first };
+      });
+    },
+  },
+};
+
 export default defineModule({
   id: "automations",
   name: "Automations",
@@ -150,6 +174,7 @@ export default defineModule({
   settings: settingsSchema,
   events,
   tasks,
+  rows,
 
   async onEnable(ctx) {
     await scheduleAll(ctx as Ctx).catch(warn("queue the schedules"));

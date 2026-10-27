@@ -9,7 +9,7 @@ const reply = (label: string, help: string, starting: MessageBody, variables: Me
 
 const stickyField = s.object({
   name: s.string({ label: "Name", help: "Only for you, to tell the sticky messages apart in this list.", max: 60, optional: true }),
-  channel: s.channel({ label: "Channel", help: "One sticky message per channel. Picking a channel that already has one here replaces it.", types: ["text"], optional: true }),
+  channel: s.channel({ label: "Channel", help: "One sticky message per channel. If two share a channel, only the first is used.", types: ["text"], optional: true }),
   enabled: s.boolean({ label: "On", default: true }),
   message: s.message({
     label: "Message",

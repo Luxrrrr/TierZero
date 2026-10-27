@@ -65,9 +65,12 @@ async function viewerIs(guild: Guild, query: URLSearchParams): Promise<Reply | n
   return null;
 }
 
+/** Row ids are 32-bit in the database; a larger one cannot exist and would make the query throw. */
+const MAX_ROW_ID = 2_147_483_647;
+
 const idOf = (value: string | undefined): number | null => {
   const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  return Number.isSafeInteger(id) && id > 0 && id <= MAX_ROW_ID ? id : null;
 };
 
 const isReply = (value: Actor | Reply): value is Reply => "status" in value;

@@ -80,10 +80,12 @@ export function nextRun(after: number, rule: Rule, timeZone: string): number | n
   const now = partsIn(after, zone);
 
   if (rule.every === "hour") {
-    for (let step = 0; step < 3; step += 1) {
-      const date = new Date(Date.UTC(now.year, now.month - 1, now.day, now.hour + step, minute));
-      const at = momentOf(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), date.getUTCHours(), minute, zone);
-      if (at > after) return at;
+    // Counted in real minutes rather than wall-clock hours, because the hour the
+    // clocks go back happens twice and walking the wall clock would skip one.
+    const next = (Math.floor(after / 60_000) + 1) * 60_000;
+    const jump = next + ((minute - partsIn(next, zone).minute + 60) % 60) * 60_000;
+    for (let at = jump, tries = 0; tries < 120; at += 60_000, tries += 1) {
+      if (partsIn(at, zone).minute === minute) return at;
     }
     return null;
   }

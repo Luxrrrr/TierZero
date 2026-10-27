@@ -92,7 +92,11 @@ export function DurationInput({
           value={amount}
           disabled={disabled}
           aria-describedby={describedBy}
-          onChange={(event) => update(event.target.value.replace(/\D/g, ""), unit)}
+          onChange={(event) => {
+            // Whole numbers only; anything else is ignored rather than rewritten into a different number.
+            const typed = event.target.value;
+            if (/^\d{0,9}$/.test(typed)) update(typed, unit);
+          }}
         />
         <Select
           className="select-unit"

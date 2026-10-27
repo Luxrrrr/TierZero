@@ -239,6 +239,8 @@ Write defaults with `embedReply(text, kind, { ping?, title? })`, which gives a c
 
 `starting` is what the feature sends today. It is also the default, so the editor opens on the real wording and "Go back to the default" has something to return to. `variables` are the module's own placeholders, each with a sample for the preview. The ones every message has (`{server}`, `{members}`, `{channel}`, `{channel.name}`, `{date}`, `{time}`, `{now}`, `{sender}`, `{bot}`, `{server.icon}`) are always offered as well.
 
+`variablesFrom: [{ path, description, sample }]` adds names the owner makes up in the same list row, such as a command's options. Each `path` is read from the first list row the message sits in, through any lists on the way (`options.name`), and every text found is offered as a variable and no longer flagged as unknown.
+
 | Option | Default | Effect |
 | --- | --- | --- |
 | `delivery` | `"channel"` | `"dm"` hides reactions and the role, channel, user and mentionable menus, which Discord does not fill in outside a server. Buttons and text menus stay and work. A direct message also mentions nobody. |

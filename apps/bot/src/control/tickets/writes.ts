@@ -206,6 +206,7 @@ export async function deleteTranscript(env: TicketEnv, row: Ticket, actor: Ticke
   if (!canTicket(env.access, "deleteTranscript", accessTarget(row))) {
     return fail(env.access.level === "manager" ? 409 : 403, refusedText("deleteTranscript"));
   }
+  if (row.transcriptDeletedAt) return fail(409, "That transcript was already deleted.");
   const removed = await prisma.$transaction(async (tx) => {
     const deleted = await tx.ticketMessage.deleteMany({ where: { ticketId: row.id } });
     // Kept on the ticket as well as in the audit, so the transcript can say who deleted it and when.

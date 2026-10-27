@@ -27,6 +27,11 @@ export interface Runnable {
 export interface Scope {
   workflowId: string;
   vars: Record<string, string>;
+  /**
+   * What the message said, as written. `vars.message` is cut and defused to be safe to send, which
+   * would make an If on the message miss words past the cut and never match an @everyone.
+   */
+  text?: string;
   memberId: string | null;
   /** Who wrote the message, which is not the member when a reaction set it off. */
   authorId: string | null;
@@ -51,6 +56,8 @@ export const warn = (what: string) => (error: unknown) => console.warn(`[workflo
 
 /** Longest value kept for a run that waits, so a stored run stays small. */
 const KEPT = 500;
+/** A whole message, which Discord caps at 4000 characters. */
+const KEPT_TEXT = 4000;
 const MAX_DEPTH = 3;
 const MAX_TIMEOUT_MS = 28 * 86_400_000;
 
@@ -63,6 +70,7 @@ export function freeze(scope: Scope, from: number): Record<string, unknown> {
     authorId: scope.authorId,
     channelId: scope.channelId,
     messageId: scope.messageId,
+    text: scope.text?.slice(0, KEPT_TEXT),
     vars: Object.fromEntries(Object.entries(scope.vars).map(([key, value]) => [key, value.slice(0, KEPT)])),
   };
 }
@@ -75,6 +83,7 @@ export function thaw(payload: Record<string, unknown>): { scope: Scope; from: nu
     scope: {
       workflowId: payload.workflowId,
       vars,
+      ...(typeof payload.text === "string" ? { text: payload.text } : {}),
       memberId: text(payload.memberId),
       authorId: text(payload.authorId),
       channelId: text(payload.channelId),
@@ -165,7 +174,7 @@ async function holds(env: Env, runnable: Runnable, scope: Scope, step: Step): Pr
       return step.ifIn === "notIn" ? !within : within;
     }
     case "ifWords":
-      return matchesMessage(scope.vars.message ?? "", step.ifWords ?? [], step.ifWordMode ?? "contains");
+      return matchesMessage(scope.text || (scope.vars.message ?? ""), step.ifWords ?? [], step.ifWordMode ?? "contains");
     case "ifVariable": {
       if (!step.testName) return false;
       const kind = step.testScope ?? "member";

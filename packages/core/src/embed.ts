@@ -175,6 +175,10 @@ export function badUrl(errors: MessageError[], path: string, value: string, labe
   }
 }
 
+/** Date.parse accepts strings like "5" or "foo 1", so the shape is checked first. */
+const isRealTime = (value: string): boolean =>
+  /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/.test(value) && !Number.isNaN(Date.parse(value));
+
 /** A variable on its own, such as {link}, which stands for a whole value the module supplies. */
 export const isWholeVariable = (value: string): boolean => /^\{[a-z][a-z.]*\}$/.test(value);
 
@@ -226,7 +230,7 @@ export function checkEmbed(embed: MessageEmbed, at: string, errors: MessageError
   badEmbedUrl(errors, `${at}.footerIconUrl`, embed.footerIconUrl, "The footer icon");
   badEmbedUrl(errors, `${at}.imageUrl`, embed.imageUrl, "The image");
   badEmbedUrl(errors, `${at}.thumbnailUrl`, embed.thumbnailUrl, "The thumbnail");
-  if (embed.timestamp !== "" && embed.timestamp !== "now" && !isWholeVariable(embed.timestamp) && Number.isNaN(Date.parse(embed.timestamp))) {
+  if (embed.timestamp !== "" && embed.timestamp !== "now" && !isWholeVariable(embed.timestamp) && !isRealTime(embed.timestamp)) {
     errors.push({ path: `${at}.timestamp`, message: "The time must be a real date and time." });
   }
   if (embed.color !== "" && !isHexColor(embed.color)) {

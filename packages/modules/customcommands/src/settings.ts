@@ -1,5 +1,5 @@
 import { embedReply, plainReply, s, type Field, type Infer, type MessageBody, type MessageVariable } from "@tier0/core";
-import { COMMAND_NAME, PERSON_VARIABLES, optionField, stepField } from "@tier0/workflow";
+import { COMMAND_NAME, OPTION_VARIABLES, PERSON_VARIABLES, optionField, stepField } from "@tier0/workflow";
 
 /** The few steps a custom command offers after it has replied. Anything with branches belongs in Automations. */
 const AFTER = stepField(["message", "role", "nickname", "wait"]);
@@ -35,6 +35,7 @@ const commandField = s.object({
     help: "Up to five. Each is a {name} you can use in the reply.",
     item: "option",
     max: 5,
+    uniqueBy: { key: (option) => option.name, message: "is already used by another thing the member fills in. Give each its own name" },
     section: "command",
   }),
 
@@ -53,6 +54,7 @@ const commandField = s.object({
     help: "What the command says. Things the member filled in are there by the name you gave them.",
     starting: REPLY,
     variables: COMMAND_VARIABLES,
+    variablesFrom: OPTION_VARIABLES,
     components: false,
     section: "reply",
   }),

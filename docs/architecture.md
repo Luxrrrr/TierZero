@@ -46,8 +46,8 @@ GET    /guilds/:id/channels             live channel list for pickers
 GET    /guilds/:id/roles                live role list, with assignability
 GET    /guilds/:id/emojis               custom emoji: { id, name, animated, url }[]
 GET    /guilds/:id/command-sync         { registered, pending, failed } from the last registration
-GET    /guilds/:id/modules              every module with its enabled flag and resolved settings
-PATCH  /guilds/:id/modules/:moduleId    { enabled?, settings? }
+GET    /guilds/:id/modules              every module with its enabled flag, resolved settings and a `revision`
+PATCH  /guilds/:id/modules/:moduleId    { enabled?, settings?, baseRevision? }; 409 when baseRevision is not the current one
 GET    /guilds/:id/modules/:moduleId/rows/:path/status
 POST   /guilds/:id/modules/:moduleId/rows/:path/actions/:actionId
 GET    /guilds/:id/modules/:moduleId/notices   { notices }: the module's lines above its settings

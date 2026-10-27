@@ -62,6 +62,7 @@ export function scopeFor(workflow: { id: string }, cause: Cause): Scope {
   return {
     workflowId: workflow.id,
     vars: valuesOf(cause),
+    text: cause.message?.content ?? "",
     memberId: cause.user.id,
     authorId: cause.author?.id ?? null,
     channelId: cause.channel?.id ?? null,

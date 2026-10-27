@@ -136,6 +136,8 @@ export type ReadMass = { ok: true; request: MassActionRequest & { window: { afte
 
 const WINDOW_MAX_MS = 7 * 86_400_000;
 
+const MASS_REASON_REQUIRED = "This server asks for a reason with every action. Add one and try again.";
+
 /** Reads a mass action request: the action, and either pasted ids or a join window, never both. */
 export function readMassRequest(payload: Record<string, unknown>, now: Date = new Date()): ReadMass {
   const action = payload.action;
@@ -306,6 +308,7 @@ export async function massPreview(ctx: ModCtx, state: GuildState, actor: Actor, 
   if ("status" in gate) return gate;
   const request = readMassRequest(payload);
   if (!request.ok) return refuse(400, request.error);
+  if (gate.settings.requireReason && !request.request.reason) return refuse(400, MASS_REASON_REQUIRED);
   const result = await preview(ctx, actor, request);
   return isReply(result) ? result : ok(result.dto);
 }
@@ -332,6 +335,7 @@ export async function massRun(ctx: ModCtx, state: GuildState, actor: Actor, payl
   const moduleCtx = gate;
   const request = readMassRequest(payload);
   if (!request.ok) return refuse(400, request.error);
+  if (moduleCtx.settings.requireReason && !request.request.reason) return refuse(400, MASS_REASON_REQUIRED);
   pruneJobs(Date.now());
   // Claimed in the same tick as the check, before the slow member fetch, so two requests together cannot both pass.
   if (starting.has(ctx.guild.id) || [...jobs.values()].some((job) => job.guildId === ctx.guild.id && job.status === "running")) {
